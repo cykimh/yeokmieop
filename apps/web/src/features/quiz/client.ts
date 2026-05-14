@@ -1,0 +1,92 @@
+import { z } from "zod";
+import { api } from "@/lib/api";
+
+export const CategorySchema = z.object({
+  id: z.number(),
+  code: z.string(),
+  name: z.string(),
+});
+export type Category = z.infer<typeof CategorySchema>;
+
+export const QuestionSchema = z.object({
+  id: z.number(),
+  categoryId: z.number(),
+  content: z.string(),
+  options: z.array(z.string()).length(4),
+  difficulty: z.number(),
+});
+export type Question = z.infer<typeof QuestionSchema>;
+
+export const SessionStartSchema = z.object({
+  sessionId: z.string(),
+  categoryId: z.number(),
+  questionCount: z.number(),
+});
+
+export const BadgeViewSchema = z.object({ code: z.string(), name: z.string() });
+
+export const CompleteResponseSchema = z.object({
+  session: z.object({
+    correctCount: z.number(),
+    expGained: z.number(),
+    leveledUp: z.boolean(),
+    newLevel: z.number(),
+  }),
+  statsDiff: z.object({
+    str: z.number(),
+    intelligence: z.number(),
+    vit: z.number(),
+  }),
+  newBadges: z.array(BadgeViewSchema),
+});
+export type CompleteResponse = z.infer<typeof CompleteResponseSchema>;
+
+export const AttemptDetailSchema = z.object({
+  questionId: z.number(),
+  content: z.string(),
+  options: z.array(z.string()),
+  answerIdx: z.number(),
+  selectedIdx: z.number(),
+  correct: z.boolean(),
+  difficulty: z.number(),
+  explanationCached: z.boolean(),
+  explanation: z.string().nullable(),
+});
+export type AttemptDetail = z.infer<typeof AttemptDetailSchema>;
+
+export async function listCategories() {
+  return api("/api/categories", { method: "GET", schema: z.array(CategorySchema) });
+}
+
+export async function sampleQuestions(categoryId: number, size = 10) {
+  return api(`/api/questions?categoryId=${categoryId}&size=${size}`, {
+    method: "GET",
+    schema: z.array(QuestionSchema),
+  });
+}
+
+export async function startSession(categoryId: number, questionCount: number) {
+  return api("/api/quiz/sessions", {
+    method: "POST",
+    body: JSON.stringify({ categoryId, questionCount }),
+    schema: SessionStartSchema,
+  });
+}
+
+export async function completeSession(
+  sessionId: string,
+  attempts: { questionId: number; selectedIdx: number; timeSpentMs: number }[],
+) {
+  return api(`/api/quiz/sessions/${sessionId}/complete`, {
+    method: "POST",
+    body: JSON.stringify({ attempts }),
+    schema: CompleteResponseSchema,
+  });
+}
+
+export async function fetchSessionAttempts(sessionId: string) {
+  return api(`/api/quiz/sessions/${sessionId}/attempts`, {
+    method: "GET",
+    schema: z.array(AttemptDetailSchema),
+  });
+}

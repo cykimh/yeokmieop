@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: oklch(0.18 0.02 270);
+  --color-surface: oklch(0.22 0.025 270);
+  --color-surface-2: oklch(0.27 0.03 270);
+  --color-text: oklch(0.96 0.01 270);
+  --color-muted: oklch(0.68 0.02 270);
+  --color-accent: oklch(0.78 0.16 65);
+  --color-str: oklch(0.7 0.18 25);
+  --color-int: oklch(0.7 0.16 240);
+  --color-vit: oklch(0.75 0.17 145);
+}
+
+html, body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Pretendard", sans-serif;
+}
+
+body {
+  min-height: 100dvh;
+}

@@ -1,0 +1,22 @@
+{
+  "name": "yeokmieop",
+  "version": "0.0.1",
+  "private": true,
+  "description": "자격증 학습 게이미피케이션 웹 서비스 (monorepo)",
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=20.18.0"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "pnpm -F web dev",
+    "build:web": "pnpm -F web build",
+    "lint:web": "pnpm -F web lint",
+    "api:bootstrap": "cd apps/api && ./gradlew bootRun",
+    "api:test": "cd apps/api && ./gradlew test",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down"
+  }
+}

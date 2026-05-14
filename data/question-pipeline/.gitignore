@@ -1,0 +1,5 @@
+inputs/
+parsed/
+.venv/
+__pycache__/
+*.pyc
