@@ -1,5 +1,7 @@
-# CLAUDE.md — 역미업(yeokmieop) 에이전트 가이드
+# CLAUDE.md — 역미없(yeokmieop) 에이전트 가이드
 
+> "역사를 잊은 민족에게 미래는 없다." — 단재 신채호. 줄임말 "역미없"이 프로젝트의 정체성이다.
+>
 > 이 문서는 Claude(및 Claude Code 서브에이전트)가 본 프로젝트에서 어떻게 동작해야 하는지를 정의한다.
 > 사람이 직접 읽는 README와 별도로, 에이전트의 행동 규약을 다룬다.
 
@@ -60,6 +62,7 @@
 - **Prompt Caching 필수**: 시스템 프롬프트에 `cache_control: ephemeral` + `anthropic-beta: prompt-caching` 헤더.
 - 모델: 기본 `claude-haiku-4-5-20251001`, 고난도 해설만 `claude-sonnet-4-6`.
 - 모든 호출/응답은 로그 (개인정보 제외). 토큰 사용량은 `logs/ai_usage.jsonl` 형태로 적재 검토.
+- 시스템 프롬프트는 "역사 학습 코치"(자격증 문구 금지). 코칭 프롬프트는 `Rank` 컨텍스트를 포함하되 직접 호명은 자연스럽게 녹인다 (`AiService.buildCoachingPrompt`).
 - Provider 추상화 인터페이스는 두지 않음 (YAGNI). 멀티 프로바이더가 실제로 필요해진 시점에 도입.
 
 ## 5. 보안
@@ -86,6 +89,8 @@ pnpm dev:web
 - **마이그레이션 파일 명명**: `V<숫자>__<snake_case_설명>.sql`. 숫자는 단조 증가.
 - **신규 도메인 추가**: 패키지 디렉토리 + entity + repository + service + controller + flyway 마이그레이션 + 단위 테스트, 한 PR에 묶기.
 - **OpenAPI 어노테이션**: Controller 메서드에 `@Operation`, `@ApiResponse` 명시.
+- **관직 등급 변경**: `gamification/Rank.java` enum이 SSOT. DB 변경 없이 enum 한 줄 수정으로 밸런스. FE 미러는 `apps/web/src/features/rank/rank.ts`.
+- **신규 시대·국가 카테고리 추가**: V<N>__add_<country>_categories.sql 마이그레이션으로 `(era, country)` 셀 추가. `UNIQUE(era, country)` 제약 준수.
 
 ## 8. 사용자가 부를 때 (에스컬레이션)
 

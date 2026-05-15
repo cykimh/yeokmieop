@@ -37,6 +37,8 @@ erDiagram
         bigserial id PK
         string code UK
         string name
+        string era
+        string country
         timestamp created_at
     }
     QUESTIONS {
@@ -97,7 +99,7 @@ erDiagram
 | --- | --- |
 | `users` | 사용자 계정, 레벨/경험치. `password_hash`는 bcrypt cost=10 |
 | `user_stats` | 1:1 분리 (PvP/길드 v2 대비). 컬럼명 `intelligence`는 SQL 예약어 `INT` 회피 |
-| `categories` | 자격증 분류. v1엔 `KH_INTRO`(한국사 기초), `KH_ADV`(심화) 2개 시드 |
+| `categories` | (era × country) 2D 매트릭스. v1엔 `KR_ANCIENT` / `KR_MEDIEVAL` / `KR_EARLY_MODERN` / `KR_MODERN` / `KR_CONTEMPORARY` 5종. `UNIQUE(era, country)` 복합 제약 |
 | `questions` | `options`는 `["선택지1","선택지2","선택지3","선택지4"]` 형태 jsonb. `answer_idx`는 0-base |
 | `quiz_sessions` | 10문항 세션 묶음. 결과 리포트의 단위 |
 | `attempt_logs` | 개별 풀이 기록. 세션 종료 시 배치 insert |
@@ -112,12 +114,26 @@ erDiagram
 - `quiz_sessions (user_id, completed_at desc)` — 대시보드 7일 그래프
 - `user_badges (user_id)` — 프로필 뱃지 그리드
 
-## 4. v1 시드 데이터 (V2/V3 마이그레이션)
+## 4. v1 시드 데이터 (V2/V3/V4 마이그레이션)
 
-- `categories`: `KH_INTRO`(한국사 기초), `KH_ADV`(한국사 심화)
-- `questions`: 카테고리별 100문항 (총 200), 난이도 1~5 균등 분포
+- `categories`: V1에서 임시 `KH_INTRO`/`KH_ADV`로 시작, V4에서 KR×시대 5종(`KR_ANCIENT`/`KR_MEDIEVAL`/`KR_EARLY_MODERN`/`KR_MODERN`/`KR_CONTEMPORARY`)으로 재맵핑
+- `questions`: V2/V3로 한국사 100문항 시드, V4에서 시대별로 재태깅 (고대 16, 중세 24, 근세 33, 근대 22, 현대 5)
 - `badges`: PRD §5.4의 5종
 
-## 5. DDL는 어디에?
+## 5. 관직 등급 (Rank) — DB 비저장, enum 파생
+
+`User.level` 정수에서 `gamification/Rank.java` enum으로 derive. 등급 변경은 enum 한 줄 수정으로 처리.
+
+| 등급 | 레벨 범위 |
+| --- | --- |
+| 백성 (COMMONER) | 1–5 |
+| 향리 (HYANGNI) | 6–10 |
+| 현감 (HYEONGAM) | 11–15 |
+| 군수 (GUNSU) | 16–20 |
+| 관찰사 (GWANCHALSA) | 21–25 |
+| 판서 (PANSEO) | 26–30 |
+| 영의정 (YEONGUIJEONG) | 31+ |
+
+## 6. DDL는 어디에?
 
 실제 DDL은 `apps/api/src/main/resources/db/migration/V1__init.sql` 참조. 본 문서와 DDL이 불일치하면 **DDL이 우선**, 본 문서는 즉시 PR로 갱신.

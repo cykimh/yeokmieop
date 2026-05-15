@@ -29,10 +29,16 @@
 **Response 201**
 ```json
 {
-  "user": { "id": "...", "email": "...", "nickname": "...", "level": 1, "exp": 0 },
+  "user": {
+    "id": "...", "email": "...", "nickname": "...",
+    "level": 1, "exp": 0,
+    "rankCode": "COMMONER", "rankName": "백성", "nextRankAtLevel": 6
+  },
   "tokens": { "accessToken": "...", "refreshToken": "..." }
 }
 ```
+
+`rankCode`는 enum 코드(COMMONER/HYANGNI/HYEONGAM/GUNSU/GWANCHALSA/PANSEO/YEONGUIJEONG), `rankName`은 한글 표기. 최고 등급(영의정) 도달 시 `nextRankAtLevel`은 null.
 
 ## 사용자/스탯
 
@@ -48,8 +54,22 @@
 
 | Method | Path | 설명 |
 | --- | --- | --- |
-| GET | `/api/categories` | 카테고리 목록 |
+| GET | `/api/categories` | 시대 × 국가 카테고리 목록. 응답에 `era`, `country` 포함 |
 | GET | `/api/questions?categoryId=&difficulty=&size=10` | 출제용 문항 N개 |
+
+### GET /api/categories
+**Response 200**
+```json
+[
+  { "id": 3, "code": "KR_ANCIENT",       "name": "한국 고대", "era": "ANCIENT",       "country": "KR" },
+  { "id": 4, "code": "KR_MEDIEVAL",      "name": "한국 중세", "era": "MEDIEVAL",      "country": "KR" },
+  { "id": 5, "code": "KR_EARLY_MODERN",  "name": "한국 근세", "era": "EARLY_MODERN",  "country": "KR" },
+  { "id": 6, "code": "KR_MODERN",        "name": "한국 근대", "era": "MODERN",        "country": "KR" },
+  { "id": 7, "code": "KR_CONTEMPORARY",  "name": "한국 현대", "era": "CONTEMPORARY",  "country": "KR" }
+]
+```
+
+`era` 값은 `ANCIENT`/`MEDIEVAL`/`EARLY_MODERN`/`MODERN`/`CONTEMPORARY`, `country` 값은 ISO 2자리(`KR` 등). `UNIQUE(era, country)` 제약 — 한 (시대, 국가) 셀당 한 행.
 
 ## 퀴즈 세션
 
@@ -57,6 +77,7 @@
 | --- | --- | --- |
 | POST | `/api/quiz/sessions` | 세션 시작 (question_count, category_id) |
 | POST | `/api/quiz/sessions/{id}/complete` | 풀이 결과 일괄 제출 |
+| GET | `/api/quiz/sessions/{id}/attempts` | 세션의 풀이별 상세 (정/오답, 정답 인덱스, 캐싱된 해설 여부) — 결과 페이지용 |
 | GET | `/api/quiz/sessions/{id}` | 세션 결과 리포트 |
 
 ### POST /api/quiz/sessions/{id}/complete
