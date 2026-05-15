@@ -5,9 +5,9 @@ import java.util.List;
 public final class QuestionDtos {
     private QuestionDtos() {}
 
-    public record CategoryView(Long id, String code, String name) {
+    public record CategoryView(Long id, String code, String name, String era, String country) {
         static CategoryView of(Category c) {
-            return new CategoryView(c.getId(), c.getCode(), c.getName());
+            return new CategoryView(c.getId(), c.getCode(), c.getName(), c.getEra(), c.getCountry());
         }
     }
 

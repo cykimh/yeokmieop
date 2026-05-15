@@ -1,14 +1,29 @@
 package io.yeokmieop.api.user;
 
+import io.yeokmieop.api.gamification.Rank;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
 public final class UserDtos {
     private UserDtos() {}
 
-    public record MeView(UUID id, String email, String nickname, int level, int exp) {
+    public record MeView(
+            UUID id,
+            String email,
+            String nickname,
+            int level,
+            int exp,
+            String rankCode,
+            String rankName,
+            Integer nextRankAtLevel
+    ) {
         static MeView of(User u) {
-            return new MeView(u.getId(), u.getEmail(), u.getNickname(), u.getLevel(), u.getExp());
+            Rank rank = Rank.forLevel(u.getLevel());
+            return new MeView(
+                    u.getId(), u.getEmail(), u.getNickname(), u.getLevel(), u.getExp(),
+                    rank.name(), rank.displayName(), rank.nextRankAtLevel()
+            );
         }
     }
 
