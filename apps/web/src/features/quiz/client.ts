@@ -1,10 +1,31 @@
 import { z } from "zod";
 import { api } from "@/lib/api";
 
+export const ERAS = ["ANCIENT", "MEDIEVAL", "EARLY_MODERN", "MODERN", "CONTEMPORARY"] as const;
+export type Era = (typeof ERAS)[number];
+
+export const ERA_LABEL: Record<Era, string> = {
+  ANCIENT: "고대",
+  MEDIEVAL: "중세",
+  EARLY_MODERN: "근세",
+  MODERN: "근대",
+  CONTEMPORARY: "현대",
+};
+
+export const COUNTRY_LABEL: Record<string, string> = {
+  KR: "한국",
+  CN: "중국",
+  JP: "일본",
+  EU: "유럽",
+  US: "미국",
+};
+
 export const CategorySchema = z.object({
   id: z.number(),
   code: z.string(),
   name: z.string(),
+  era: z.string(),
+  country: z.string(),
 });
 export type Category = z.infer<typeof CategorySchema>;
 

@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Flame, Sword, Brain, Heart, Trophy, LogOut } from "lucide-react";
+import { Flame, Sword, Brain, Heart, Trophy, LogOut, Crown } from "lucide-react";
 import { fetchMe, fetchStats, fetchStreak, fetchBadges, type Me, type Stats, type Streak, type Badge } from "@/features/dashboard/client";
 import { StatRadar } from "@/features/dashboard/StatRadar";
+import { CoachingCard } from "@/features/dashboard/CoachingCard";
+import { rankProgress } from "@/features/rank/rank";
 import { logout } from "@/lib/auth";
 import { useRouter } from "next/navigation";
 
@@ -54,10 +56,11 @@ export default function DashboardPage() {
       <header className="flex items-center justify-between">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-[--color-muted]">Dashboard</p>
-          <h1 className="mt-1 text-3xl font-bold">{me.nickname}</h1>
-          <p className="mt-1 text-sm text-[--color-muted]">
-            Lv.{me.level} · EXP {me.exp}
-          </p>
+          <h1 className="mt-1 flex items-center gap-2 text-3xl font-bold">
+            <Crown className="h-6 w-6 text-yellow-400" /> {me.rankName}
+            <span className="text-base font-normal text-[--color-muted]">· {me.nickname}</span>
+          </h1>
+          <RankProgressLine level={me.level} exp={me.exp} nextRankAtLevel={me.nextRankAtLevel} />
         </div>
         <div className="flex items-center gap-2">
           <Link href="/profile" className="rounded-full px-3 py-1.5 text-xs text-[--color-muted] hover:text-white">
@@ -68,6 +71,8 @@ export default function DashboardPage() {
           </button>
         </div>
       </header>
+
+      <CoachingCard />
 
       <section className="grid gap-4 md:grid-cols-2">
         <Card title="능력치">
@@ -113,6 +118,10 @@ export default function DashboardPage() {
       >
         오늘의 퀴즈 시작 →
       </Link>
+
+      <p className="pt-2 text-center text-xs text-[--color-muted]">
+        “역사를 잊은 민족에게 미래는 없다.” — 단재 신채호
+      </p>
     </main>
   );
 }
@@ -123,6 +132,24 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
       <h2 className="text-sm font-medium text-[--color-muted]">{title}</h2>
       <div className="mt-3">{children}</div>
     </section>
+  );
+}
+
+function RankProgressLine({ level, exp, nextRankAtLevel }: { level: number; exp: number; nextRankAtLevel: number | null }) {
+  const { progress, levelsToNext } = rankProgress(level);
+  return (
+    <div className="mt-2 max-w-xs">
+      <p className="text-xs text-[--color-muted]">
+        Lv.{level} · EXP {exp}
+        {nextRankAtLevel === null ? " · 최고 관직" : ` · 다음 관직까지 ${levelsToNext}레벨`}
+      </p>
+      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/5">
+        <div
+          className="h-full bg-yellow-400 transition-all"
+          style={{ width: `${Math.round(progress * 100)}%` }}
+        />
+      </div>
+    </div>
   );
 }
 

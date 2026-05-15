@@ -7,6 +7,9 @@ export const MeSchema = z.object({
   nickname: z.string(),
   level: z.number(),
   exp: z.number(),
+  rankCode: z.string(),
+  rankName: z.string(),
+  nextRankAtLevel: z.number().nullable(),
 });
 
 export const StatsSchema = z.object({
@@ -47,4 +50,9 @@ export async function fetchActivity(days = 30) {
     method: "GET",
     schema: z.array(ActivityDaySchema),
   });
+}
+
+export const CoachingSchema = z.object({ message: z.string() });
+export async function fetchCoaching() {
+  return api("/api/dashboard/coaching", { method: "GET", schema: CoachingSchema });
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Crown } from "lucide-react";
 import {
   fetchMe, fetchStreak, fetchBadges, fetchActivity,
   type Me, type Streak, type Badge, type ActivityDay,
@@ -51,6 +51,22 @@ export default function ProfilePage() {
         </Link>
         <h1 className="text-2xl font-bold">{data.me.nickname}</h1>
       </header>
+
+      <section className="rounded-2xl border border-white/5 bg-[--color-surface] p-5">
+        <h2 className="text-sm uppercase tracking-wider text-[--color-muted]">관직</h2>
+        <div className="mt-3 flex items-center gap-3">
+          <Crown className="h-10 w-10 text-yellow-400" />
+          <div>
+            <p className="text-3xl font-bold">{data.me.rankName}</p>
+            <p className="text-xs text-[--color-muted]">
+              Lv.{data.me.level} · EXP {data.me.exp}
+              {data.me.nextRankAtLevel === null
+                ? " · 최고 관직"
+                : ` · 다음 관직까지 ${data.me.nextRankAtLevel - data.me.level}레벨`}
+            </p>
+          </div>
+        </div>
+      </section>
 
       <section className="rounded-2xl border border-white/5 bg-[--color-surface] p-5">
         <div className="flex items-baseline justify-between">
