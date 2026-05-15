@@ -40,7 +40,7 @@ class QuizFlowIntegrationTest {
     @Test
     void perfect_10_session_updates_exp_level_stats_badges() {
         UUID userId = signupNew();
-        Category cat = findCategoryByCode("KH_INTRO");
+        Category cat = findCategoryByCode("KR_EARLY_MODERN");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(10));
         assertThat(qs).hasSize(10);
 
@@ -77,7 +77,7 @@ class QuizFlowIntegrationTest {
     @Test
     void cannot_complete_same_session_twice() {
         UUID userId = signupNew();
-        Category cat = findCategoryByCode("KH_INTRO");
+        Category cat = findCategoryByCode("KR_EARLY_MODERN");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(3));
         var start = quizService.start(userId, new StartSessionRequest(cat.getId(), 3));
         var attempts = qs.stream()
@@ -97,7 +97,7 @@ class QuizFlowIntegrationTest {
     void cannot_complete_another_users_session() {
         UUID ownerId = signupNew();
         UUID intruderId = signupNew();
-        Category cat = findCategoryByCode("KH_INTRO");
+        Category cat = findCategoryByCode("KR_EARLY_MODERN");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(3));
         var start = quizService.start(ownerId, new StartSessionRequest(cat.getId(), 3));
         var attempts = qs.stream()
@@ -112,9 +112,47 @@ class QuizFlowIntegrationTest {
     }
 
     @Test
+    void session_detail_returns_user_attempts_with_correct_flags() {
+        UUID userId = signupNew();
+        Category cat = findCategoryByCode("KR_EARLY_MODERN");
+        List<Question> qs = questions.sample(cat.getId(), null, Limit.of(5));
+        var start = quizService.start(userId, new StartSessionRequest(cat.getId(), 5));
+
+        // 첫 문항 정답, 나머지 오답
+        var input = new java.util.ArrayList<AttemptInput>();
+        for (int i = 0; i < qs.size(); i++) {
+            Question q = qs.get(i);
+            int selected = (i == 0) ? q.getAnswerIdx() : (q.getAnswerIdx() + 1) % 4;
+            input.add(new AttemptInput(q.getId(), selected, 5_000));
+        }
+        quizService.complete(userId, start.sessionId(), new CompleteSessionRequest(input));
+
+        var details = quizService.getSessionDetail(userId, start.sessionId());
+        assertThat(details).hasSize(5);
+        assertThat(details.get(0).correct()).isTrue();
+        for (int i = 1; i < details.size(); i++) {
+            assertThat(details.get(i).correct()).isFalse();
+        }
+        // V2 시드 문항에는 explanation이 미리 들어있음
+        assertThat(details).allSatisfy(d -> assertThat(d.explanationCached()).isTrue());
+    }
+
+    @Test
+    void session_detail_blocks_other_users() {
+        UUID owner = signupNew();
+        UUID intruder = signupNew();
+        Category cat = findCategoryByCode("KR_EARLY_MODERN");
+        var start = quizService.start(owner, new StartSessionRequest(cat.getId(), 3));
+
+        assertThatThrownBy(() -> quizService.getSessionDetail(intruder, start.sessionId()))
+                .isInstanceOf(DomainException.class)
+                .hasMessageContaining("다른 사용자");
+    }
+
+    @Test
     void wrong_answers_yield_zero_exp_but_record_attempts() {
         UUID userId = signupNew();
-        Category cat = findCategoryByCode("KH_INTRO");
+        Category cat = findCategoryByCode("KR_EARLY_MODERN");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(5));
         var start = quizService.start(userId, new StartSessionRequest(cat.getId(), 5));
 

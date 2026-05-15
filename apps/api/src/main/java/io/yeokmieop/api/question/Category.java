@@ -18,6 +18,12 @@ public class Category {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(nullable = false, length = 20)
+    private String era;
+
+    @Column(nullable = false, length = 2, columnDefinition = "CHAR(2)")
+    private String country;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -26,4 +32,6 @@ public class Category {
     public Long getId() { return id; }
     public String getCode() { return code; }
     public String getName() { return name; }
+    public String getEra() { return era; }
+    public String getCountry() { return country; }
 }
