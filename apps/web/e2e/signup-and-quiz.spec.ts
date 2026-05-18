@@ -21,20 +21,21 @@ test("signup, take quiz, see result", async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText(nickname)).toBeVisible();
 
-  // 3) 퀴즈 시작 → 시대 탭(근세) → 한국 칩
+  // 3) 퀴즈 시작 → 시대 멀티선택(조선 후기) → 선택 시작
   await page.getByRole("link", { name: /오늘의 퀴즈 시작/ }).click();
   await expect(page).toHaveURL(/\/quiz$/);
-  await page.getByTestId("era-tab-EARLY_MODERN").click();
-  await page.getByTestId("country-chip-KR").first().click();
+  await page.getByTestId("era-chip-JOSEON_LATE").click();
+  await page.getByTestId("start-selected").click();
 
-  // 4) 10문항 풀이 — 항상 첫 번째 보기
+  // 4) 10문항 풀이 — 보기 클릭 시 즉시 채점·자동 진행 (피드백 딜레이)
   await page.waitForURL(/\/quiz\/play$/);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 1; i <= 10; i++) {
+    await expect(page.getByText(`${i} / 10`)).toBeVisible();
     await page.getByRole("button").filter({ hasText: /^1\./ }).first().click();
   }
 
   // 5) 결과 페이지
-  await page.waitForURL(/\/quiz\/result$/, { timeout: 15_000 });
+  await page.waitForURL(/\/quiz\/result$/, { timeout: 20_000 });
   await expect(page.getByText(/정답/)).toBeVisible();
   await expect(page.getByText(/EXP/)).toBeVisible();
 });

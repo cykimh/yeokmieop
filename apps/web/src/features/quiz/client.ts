@@ -1,14 +1,28 @@
 import { z } from "zod";
 import { api } from "@/lib/api";
 
-export const ERAS = ["ANCIENT", "MEDIEVAL", "EARLY_MODERN", "MODERN", "CONTEMPORARY"] as const;
+export const ERAS = [
+  "PREHISTORIC_GOJOSEON",
+  "THREE_KINGDOMS",
+  "NORTH_SOUTH",
+  "GORYEO",
+  "JOSEON_EARLY",
+  "JOSEON_LATE",
+  "ENLIGHTENMENT",
+  "JAPANESE_OCCUPATION",
+  "CONTEMPORARY",
+] as const;
 export type Era = (typeof ERAS)[number];
 
 export const ERA_LABEL: Record<Era, string> = {
-  ANCIENT: "고대",
-  MEDIEVAL: "중세",
-  EARLY_MODERN: "근세",
-  MODERN: "근대",
+  PREHISTORIC_GOJOSEON: "선사·고조선",
+  THREE_KINGDOMS: "삼국",
+  NORTH_SOUTH: "남북국",
+  GORYEO: "고려",
+  JOSEON_EARLY: "조선 전기",
+  JOSEON_LATE: "조선 후기",
+  ENLIGHTENMENT: "개항기",
+  JAPANESE_OCCUPATION: "일제강점기",
   CONTEMPORARY: "현대",
 };
 
@@ -35,6 +49,7 @@ export const QuestionSchema = z.object({
   content: z.string(),
   options: z.array(z.string()).length(4),
   difficulty: z.number(),
+  answerIdx: z.number(),
 });
 export type Question = z.infer<typeof QuestionSchema>;
 
@@ -72,6 +87,7 @@ export const AttemptDetailSchema = z.object({
   difficulty: z.number(),
   explanationCached: z.boolean(),
   explanation: z.string().nullable(),
+  correctRatePercent: z.number().nullable(),
 });
 export type AttemptDetail = z.infer<typeof AttemptDetailSchema>;
 
@@ -81,6 +97,25 @@ export async function listCategories() {
 
 export async function sampleQuestions(categoryId: number, size = 10) {
   return api(`/api/questions?categoryId=${categoryId}&size=${size}`, {
+    method: "GET",
+    schema: z.array(QuestionSchema),
+  });
+}
+
+/** 여러 카테고리 교차 추출. categoryIds 비우고 all=true면 전체 랜덤. */
+export async function sampleAcross(
+  categoryIds: number[],
+  size = 10,
+  all = false,
+) {
+  const qs = new URLSearchParams();
+  if (all) {
+    qs.set("all", "true");
+  } else {
+    categoryIds.forEach((id) => qs.append("categoryId", String(id)));
+  }
+  qs.set("size", String(size));
+  return api(`/api/questions?${qs.toString()}`, {
     method: "GET",
     schema: z.array(QuestionSchema),
   });
