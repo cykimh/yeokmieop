@@ -7,7 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -15,35 +15,52 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 class CategoryMigrationTest {
 
+    /** V6 재태깅(100) + V8 시드(시대당 +5, 총 145) 후 기대 분포. HIGH-risk 매핑 가드. */
+    private static final Map<String, Long> EXPECTED = Map.of(
+            "PREHISTORIC_GOJOSEON", 10L,
+            "THREE_KINGDOMS", 15L,
+            "NORTH_SOUTH", 14L,
+            "GORYEO", 21L,
+            "JOSEON_EARLY", 15L,
+            "JOSEON_LATE", 28L,
+            "ENLIGHTENMENT", 19L,
+            "JAPANESE_OCCUPATION", 13L,
+            "CONTEMPORARY", 10L
+    );
+
+    private static final long TOTAL = 145L;
+
     @Autowired CategoryRepository categories;
     @Autowired QuestionRepository questions;
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    void v4_replaces_kh_categories_with_kr_era_matrix() {
+    void v6_replaces_with_nine_standard_eras() {
         List<String> codes = categories.findAll().stream().map(Category::getCode).sorted().toList();
-        assertThat(codes).containsExactly(
-                "KR_ANCIENT", "KR_CONTEMPORARY", "KR_EARLY_MODERN", "KR_MEDIEVAL", "KR_MODERN"
+        assertThat(codes).containsExactlyInAnyOrder(
+                "KR_PREHISTORIC_GOJOSEON", "KR_THREE_KINGDOMS", "KR_NORTH_SOUTH",
+                "KR_GORYEO", "KR_JOSEON_EARLY", "KR_JOSEON_LATE",
+                "KR_ENLIGHTENMENT", "KR_JAPANESE_OCCUPATION", "KR_CONTEMPORARY"
         );
-
-        // KH_* 코드는 V4 이후 제거되어 있어야 한다
-        assertThat(codes).doesNotContain("KH_INTRO", "KH_ADV");
+        // 구 5 era / KH_* 잔존 없음
+        assertThat(codes).noneMatch(c -> c.endsWith("_OLD"));
+        assertThat(codes).doesNotContain("KR_ANCIENT", "KR_MEDIEVAL", "KR_EARLY_MODERN",
+                "KR_MODERN", "KH_INTRO", "KH_ADV");
     }
 
     @Test
-    void every_category_has_era_country_kr() {
+    void every_category_has_country_kr_and_valid_era() {
         categories.findAll().forEach(c -> {
             assertThat(c.getCountry()).isEqualTo("KR");
-            assertThat(c.getEra()).isIn("ANCIENT", "MEDIEVAL", "EARLY_MODERN", "MODERN", "CONTEMPORARY");
+            assertThat(c.getEra()).isIn(EXPECTED.keySet().toArray());
         });
     }
 
     @Test
-    void all_100_questions_remapped_to_kr_eras_with_expected_distribution() {
+    void all_questions_remapped_with_exact_per_era_distribution() {
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM questions", Long.class);
-        assertThat(total).isEqualTo(100L);
+        assertThat(total).isEqualTo(TOTAL);
 
-        // 시대별 문항 분포 (V4 재태깅 결과)
         record EraCount(String era, long count) {}
         List<EraCount> rows = jdbc.query(
                 """
@@ -51,19 +68,16 @@ class CategoryMigrationTest {
                 FROM categories c
                 LEFT JOIN questions q ON q.category_id = c.id
                 GROUP BY c.era
-                ORDER BY c.era
                 """,
                 (rs, i) -> new EraCount(rs.getString(1), rs.getLong(2))
         );
 
-        assertThat(rows).extracting(EraCount::era).containsExactlyInAnyOrder(
-                "ANCIENT", "MEDIEVAL", "EARLY_MODERN", "MODERN", "CONTEMPORARY"
-        );
-        // 빈 시대 없음
-        assertThat(rows).allSatisfy(r -> assertThat(r.count()).isPositive());
+        Map<String, Long> actual = rows.stream()
+                .collect(java.util.stream.Collectors.toMap(EraCount::era, EraCount::count));
 
-        long sum = rows.stream().mapToLong(EraCount::count).sum();
-        assertThat(sum).isEqualTo(100L);
+        // 9개 시대 정확한 분포 검증 (매핑 오류는 silent → 정확값 단언)
+        assertThat(actual).containsExactlyInAnyOrderEntriesOf(EXPECTED);
+        assertThat(actual.values().stream().mapToLong(Long::longValue).sum()).isEqualTo(TOTAL);
     }
 
     @Test
@@ -79,16 +93,39 @@ class CategoryMigrationTest {
     }
 
     @Test
+    void sample_across_multiple_categories_returns_mixed_eras() {
+        List<Category> all = categories.findAll();
+        Long goryeo = all.stream().filter(c -> "GORYEO".equals(c.getEra()))
+                .findFirst().orElseThrow().getId();
+        Long joseonLate = all.stream().filter(c -> "JOSEON_LATE".equals(c.getEra()))
+                .findFirst().orElseThrow().getId();
+
+        var picked = questions.sampleAcross(List.of(goryeo, joseonLate), null,
+                org.springframework.data.domain.Limit.of(20));
+        assertThat(picked).isNotEmpty();
+        assertThat(picked).allMatch(q ->
+                q.getCategoryId().equals(goryeo) || q.getCategoryId().equals(joseonLate));
+    }
+
+    @Test
+    void sample_across_all_categories_covers_full_pool() {
+        List<Long> allIds = categories.findAll().stream().map(Category::getId).toList();
+        var picked = questions.sampleAcross(allIds, null,
+                org.springframework.data.domain.Limit.of((int) TOTAL));
+        assertThat(picked).hasSize((int) TOTAL);
+    }
+
+    @Test
     void questions_sampling_works_per_era_category() {
-        Set<String> codes = Set.of("KR_ANCIENT", "KR_MEDIEVAL", "KR_EARLY_MODERN", "KR_MODERN", "KR_CONTEMPORARY");
-        codes.forEach(code -> {
-            Category cat = categories.findByCode(code).orElseThrow();
-            // 최소 1문항 이상 — 빈 시대 카테고리는 픽커에서 무의미
+        EXPECTED.keySet().forEach(era -> {
+            Category cat = categories.findAll().stream()
+                    .filter(c -> era.equals(c.getEra()))
+                    .findFirst().orElseThrow();
             Long n = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM questions WHERE category_id = ?",
                     Long.class, cat.getId()
             );
-            assertThat(n).as("category %s should have questions", code).isPositive();
+            assertThat(n).as("era %s should have questions", era).isPositive();
         });
     }
 }

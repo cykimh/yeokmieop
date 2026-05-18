@@ -2,9 +2,11 @@ package io.yeokmieop.api.question;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.yeokmieop.api.common.exception.DomainException;
 import io.yeokmieop.api.question.QuestionDtos.CategoryView;
 import io.yeokmieop.api.question.QuestionDtos.QuestionView;
 import org.springframework.data.domain.Limit;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -34,14 +36,26 @@ public class QuestionController {
     }
 
     @GetMapping("/questions")
-    @Operation(summary = "퀴즈용 문항 N개 무작위 추출")
+    @Operation(summary = "퀴즈용 문항 N개 무작위 추출 (멀티 카테고리 / 랜덤 전체 지원)")
     public List<QuestionView> sample(
-            @RequestParam Long categoryId,
+            @RequestParam(required = false) List<Long> categoryId,
+            @RequestParam(defaultValue = "false") boolean all,
             @RequestParam(required = false) Short difficulty,
             @RequestParam(defaultValue = "10") int size
     ) {
         int bounded = Math.max(1, Math.min(size, MAX_SIZE));
-        return questions.sample(categoryId, difficulty, Limit.of(bounded))
+
+        List<Long> ids;
+        if (all) {
+            ids = categories.findAll().stream().map(Category::getId).toList();
+        } else if (categoryId != null && !categoryId.isEmpty()) {
+            ids = categoryId;
+        } else {
+            throw new DomainException(HttpStatus.BAD_REQUEST, "MISSING_CATEGORY",
+                    "categoryId 또는 all=true 가 필요합니다.");
+        }
+
+        return questions.sampleAcross(ids, difficulty, Limit.of(bounded))
                 .stream().map(QuestionView::of).toList();
     }
 }
