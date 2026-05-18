@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { authHeader } from "./token";
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+// Browser: default to "" so requests stay same-origin and go through the
+// Next.js rewrite proxy in next.config.ts (/api/:path* -> API). This avoids
+// cross-origin CORS entirely and is dev-port independent. An explicit
+// NEXT_PUBLIC_API_BASE_URL always wins; server-side keeps an absolute fallback.
+const BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ??
+  (typeof window === "undefined" ? "http://localhost:8080" : "");
 
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status: number) {
