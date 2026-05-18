@@ -20,10 +20,9 @@ public class AiController {
     }
 
     @PostMapping("/api/ai/explain")
-    @Operation(summary = "오답/정답 해설 생성 (캐싱)")
+    @Operation(summary = "오답/정답 해설 생성 (캐싱 + 사용자별 rate limit)")
     public ExplainResponse explain(@Valid @RequestBody ExplainRequest req) {
-        CurrentUserId.require();
-        return service.explain(req);
+        return service.explain(CurrentUserId.require(), req);
     }
 
     @GetMapping("/api/dashboard/coaching")
