@@ -4,7 +4,7 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/yeokmieop}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/yeokmieop}
     username: ${DB_USERNAME:yeokmieop}
     password: ${DB_PASSWORD:changeme}
     hikari:
@@ -54,6 +54,10 @@ app:
     api-key: ${ANTHROPIC_API_KEY:}
     model-fast: ${ANTHROPIC_MODEL_FAST:claude-haiku-4-5-20251001}
     model-deep: ${ANTHROPIC_MODEL_DEEP:claude-sonnet-4-6}
+  ai:
+    rate-limit:
+      per-minute: ${AI_RATE_LIMIT_PER_MINUTE:5}
+      per-day: ${AI_RATE_LIMIT_PER_DAY:50}
 
 logging:
   level:
