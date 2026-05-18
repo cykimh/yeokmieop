@@ -1,6 +1,7 @@
 package io.yeokmieop.api.auth;
 
 import io.yeokmieop.api.common.CorsProperties;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,7 +46,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            JwtAuthenticationFilter jwtFilter,
-                                           CorsConfigurationSource corsSource) throws Exception {
+                                           @Qualifier("corsConfigurationSource") CorsConfigurationSource corsSource) throws Exception {
         http
             .cors(c -> c.configurationSource(corsSource))
             .csrf(AbstractHttpConfigurer::disable)
