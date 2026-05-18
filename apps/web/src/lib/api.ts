@@ -7,7 +7,7 @@ import { authHeader } from "./token";
 // NEXT_PUBLIC_API_BASE_URL always wins; server-side keeps an absolute fallback.
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ??
-  (typeof window === "undefined" ? "http://localhost:8080" : "");
+  (typeof window === "undefined" ? "http://localhost:8081" : "");
 
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status: number) {
