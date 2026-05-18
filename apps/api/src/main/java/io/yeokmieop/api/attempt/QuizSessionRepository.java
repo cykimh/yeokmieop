@@ -6,4 +6,5 @@ import java.util.UUID;
 
 public interface QuizSessionRepository extends JpaRepository<QuizSession, UUID> {
     long countByUserId(UUID userId);
+    long countByUserIdAndCompletedAtIsNotNull(UUID userId);
 }

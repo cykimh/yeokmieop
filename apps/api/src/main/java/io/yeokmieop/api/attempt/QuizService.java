@@ -107,6 +107,15 @@ public class QuizService {
         Map<Long, Question> qById = new HashMap<>();
         for (Question q : questions.findAllById(qIds)) qById.put(q.getId(), q);
 
+        Map<Long, Integer> rateById = new HashMap<>();
+        for (var row : questions.correctRates(qIds)) {
+            long total = row.getTotal();
+            if (total > 0) {
+                rateById.put(row.getQuestionId(),
+                        (int) Math.round(row.getCorrect() * 100.0 / total));
+            }
+        }
+
         return logs.stream()
                 .map(log -> {
                     Question q = qById.get(log.getQuestionId());
@@ -121,7 +130,8 @@ public class QuizService {
                             log.isCorrect(),
                             q == null ? (short) 1 : q.getDifficulty(),
                             cached,
-                            cached ? expl : null
+                            cached ? expl : null,
+                            rateById.get(log.getQuestionId())
                     );
                 })
                 .toList();
@@ -140,6 +150,9 @@ public class QuizService {
 
         Map<Long, Question> qMap = loadQuestions(req);
         long sessionsBefore = sessions.countByUserId(userId);
+        // start()가 현재 세션을 미리 저장하므로 countByUserId는 항상 ≥1.
+        // 첫 세션 판정은 "완료된" 세션 수로 — 현재 세션은 아직 미완료(completedAt=null).
+        long completedBefore = sessions.countByUserIdAndCompletedAtIsNotNull(userId);
 
         // 1) 정답 판정 + 풀이 기록 + 샘플 수집
         List<Boolean> correctness = new ArrayList<>(req.attempts().size());
@@ -193,7 +206,7 @@ public class QuizService {
         Set<String> ownedCodes = ownedBadgeCodes(userId);
         long nightCount = sessionsBefore + 1; // 본 호출에서는 야간 누적 정확히 알 수 없어 보수적으로 전체 세션 수 사용
         var badgeCtx = new BadgeEvaluator.EvaluationContext(
-                sessionsBefore == 0,
+                completedBefore == 0,
                 streak.getCurrentStreak(),
                 req.attempts().size(),
                 correctCount,

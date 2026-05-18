@@ -40,7 +40,7 @@ class QuizFlowIntegrationTest {
     @Test
     void perfect_10_session_updates_exp_level_stats_badges() {
         UUID userId = signupNew();
-        Category cat = findCategoryByCode("KR_EARLY_MODERN");
+        Category cat = findCategoryByCode("KR_JOSEON_LATE");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(10));
         assertThat(qs).hasSize(10);
 
@@ -53,9 +53,9 @@ class QuizFlowIntegrationTest {
 
         // 정답수
         assertThat(result.session().correctCount()).isEqualTo(10);
-        // EXP: 10정답*10 + 5*2 (5번째, 10번째 콤보 보너스) = 110
-        assertThat(result.session().expGained()).isEqualTo(110);
-        // 110 >= threshold(1)=100 → 레벨업
+        // EXP: 단계형 콤보 10연속 = 10+10+15+15+20+20+20+20+20+30 = 180
+        assertThat(result.session().expGained()).isEqualTo(180);
+        // 180 >= threshold(1)=100 → 레벨업
         assertThat(result.session().leveledUp()).isTrue();
         assertThat(result.session().newLevel()).isEqualTo(2);
 
@@ -77,7 +77,7 @@ class QuizFlowIntegrationTest {
     @Test
     void cannot_complete_same_session_twice() {
         UUID userId = signupNew();
-        Category cat = findCategoryByCode("KR_EARLY_MODERN");
+        Category cat = findCategoryByCode("KR_JOSEON_LATE");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(3));
         var start = quizService.start(userId, new StartSessionRequest(cat.getId(), 3));
         var attempts = qs.stream()
@@ -97,7 +97,7 @@ class QuizFlowIntegrationTest {
     void cannot_complete_another_users_session() {
         UUID ownerId = signupNew();
         UUID intruderId = signupNew();
-        Category cat = findCategoryByCode("KR_EARLY_MODERN");
+        Category cat = findCategoryByCode("KR_JOSEON_LATE");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(3));
         var start = quizService.start(ownerId, new StartSessionRequest(cat.getId(), 3));
         var attempts = qs.stream()
@@ -114,7 +114,7 @@ class QuizFlowIntegrationTest {
     @Test
     void session_detail_returns_user_attempts_with_correct_flags() {
         UUID userId = signupNew();
-        Category cat = findCategoryByCode("KR_EARLY_MODERN");
+        Category cat = findCategoryByCode("KR_JOSEON_LATE");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(5));
         var start = quizService.start(userId, new StartSessionRequest(cat.getId(), 5));
 
@@ -141,7 +141,7 @@ class QuizFlowIntegrationTest {
     void session_detail_blocks_other_users() {
         UUID owner = signupNew();
         UUID intruder = signupNew();
-        Category cat = findCategoryByCode("KR_EARLY_MODERN");
+        Category cat = findCategoryByCode("KR_JOSEON_LATE");
         var start = quizService.start(owner, new StartSessionRequest(cat.getId(), 3));
 
         assertThatThrownBy(() -> quizService.getSessionDetail(intruder, start.sessionId()))
@@ -152,7 +152,7 @@ class QuizFlowIntegrationTest {
     @Test
     void wrong_answers_yield_zero_exp_but_record_attempts() {
         UUID userId = signupNew();
-        Category cat = findCategoryByCode("KR_EARLY_MODERN");
+        Category cat = findCategoryByCode("KR_JOSEON_LATE");
         List<Question> qs = questions.sample(cat.getId(), null, Limit.of(5));
         var start = quizService.start(userId, new StartSessionRequest(cat.getId(), 5));
 
@@ -165,6 +165,30 @@ class QuizFlowIntegrationTest {
         assertThat(result.session().correctCount()).isZero();
         assertThat(result.session().expGained()).isZero();
         assertThat(result.session().leveledUp()).isFalse();
+    }
+
+    @Test
+    void session_detail_exposes_per_question_correct_rate() {
+        Category cat = findCategoryByCode("KR_JOSEON_LATE");
+        Question q = questions.sample(cat.getId(), null, Limit.of(1)).get(0);
+
+        // 유저 A: 정답
+        UUID a = signupNew();
+        var startA = quizService.start(a, new StartSessionRequest(cat.getId(), 1));
+        quizService.complete(a, startA.sessionId(),
+                new CompleteSessionRequest(List.of(new AttemptInput(q.getId(), q.getAnswerIdx(), 5_000))));
+
+        // 유저 B: 오답
+        UUID b = signupNew();
+        var startB = quizService.start(b, new StartSessionRequest(cat.getId(), 1));
+        quizService.complete(b, startB.sessionId(),
+                new CompleteSessionRequest(List.of(
+                        new AttemptInput(q.getId(), (q.getAnswerIdx() + 1) % 4, 5_000))));
+
+        // 1정답 / 1오답 → 50%
+        var detailB = quizService.getSessionDetail(b, startB.sessionId());
+        assertThat(detailB).hasSize(1);
+        assertThat(detailB.get(0).correctRatePercent()).isEqualTo(50);
     }
 
     private UUID signupNew() {

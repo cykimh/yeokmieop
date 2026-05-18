@@ -43,6 +43,30 @@ public class Streak {
         this.lastActiveDate = today;
     }
 
+    /**
+     * 자정 배치에서 호출. today 기준 결석일에 따라 분기.
+     * - 결석 0일 (오늘 활동 있음): no-op
+     * - 결석 1일 (어제까지 활동): no-op (streak 유지, VIT 감점은 호출자가 처리)
+     * - 결석 2일+ : streak를 0으로 리셋
+     *
+     * 반환: streak가 변동되었으면 true.
+     */
+    public boolean applyAbsence(LocalDate today) {
+        if (lastActiveDate == null) return false;
+        long daysSince = today.toEpochDay() - lastActiveDate.toEpochDay();
+        if (daysSince >= 2 && currentStreak > 0) {
+            this.currentStreak = 0;
+            return true;
+        }
+        return false;
+    }
+
+    /** today 기준 결석 일수. lastActiveDate 없으면 -1. */
+    public long daysSinceLastActive(LocalDate today) {
+        if (lastActiveDate == null) return -1;
+        return today.toEpochDay() - lastActiveDate.toEpochDay();
+    }
+
     public UUID getUserId() { return userId; }
     public short getCurrentStreak() { return currentStreak; }
     public short getLongestStreak() { return longestStreak; }

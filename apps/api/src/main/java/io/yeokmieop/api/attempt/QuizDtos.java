@@ -54,6 +54,7 @@ public final class QuizDtos {
             boolean correct,
             short difficulty,
             boolean explanationCached,
-            String explanation
+            String explanation,
+            Integer correctRatePercent
     ) {}
 }
