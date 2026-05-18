@@ -17,12 +17,12 @@ export function StatRadar({ stats }: { stats: Stats }) {
       <ResponsiveContainer>
         <RadarChart data={data} outerRadius="80%">
           <PolarGrid stroke="rgba(255,255,255,0.1)" />
-          <PolarAngleAxis dataKey="axis" tick={{ fill: "var(--color-text)", fontSize: 13 }} />
+          <PolarAngleAxis dataKey="axis" tick={{ fill: "var(--foreground)", fontSize: 13 }} />
           <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
           <Radar
             dataKey="value"
-            stroke="var(--color-accent)"
-            fill="var(--color-accent)"
+            stroke="var(--primary)"
+            fill="var(--primary)"
             fillOpacity={0.4}
           />
         </RadarChart>

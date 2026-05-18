@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { signup } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -31,52 +35,55 @@ export default function SignupPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-16">
       <h1 className="text-3xl font-bold">캐릭터 만들기</h1>
-      <p className="mt-2 text-sm text-[--color-muted]">레벨 1, STR/INT/VIT 모두 10에서 시작합니다.</p>
+      <p className="mt-2 text-sm text-muted-foreground">레벨 1, STR/INT/VIT 모두 10에서 시작합니다.</p>
 
       <form onSubmit={onSubmit} className="mt-8 space-y-4">
-        <Field label="이메일" value={email} onChange={setEmail} type="email" autoComplete="email" />
-        <Field label="닉네임 (2~40자)" value={nickname} onChange={setNickname} autoComplete="username" />
-        <Field label="비밀번호 (8자 이상)" value={password} onChange={setPassword} type="password" autoComplete="new-password" />
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        <button
+        <Field label="이메일" htmlFor="email">
+          <Input
+            id="email"
+            type="email"
+            value={email}
+            autoComplete="email"
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </Field>
+        <Field label="닉네임 (2~40자)" htmlFor="nickname">
+          <Input
+            id="nickname"
+            type="text"
+            value={nickname}
+            autoComplete="username"
+            onChange={(e) => setNickname(e.target.value)}
+            required
+          />
+        </Field>
+        <Field label="비밀번호 (8자 이상)" htmlFor="password">
+          <Input
+            id="password"
+            type="password"
+            value={password}
+            autoComplete="new-password"
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </Field>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <Button
           type="submit"
           disabled={loading}
-          className="w-full rounded-full bg-[--color-accent] py-3 font-semibold text-[--color-bg] transition hover:opacity-90 disabled:opacity-50"
+          className="w-full rounded-full py-3"
         >
           {loading ? "생성 중…" : "캐릭터 생성"}
-        </button>
+        </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-[--color-muted]">
+      <p className="mt-6 text-center text-sm text-muted-foreground">
         이미 가입하셨나요?{" "}
-        <Link href="/login" className="text-[--color-accent] underline-offset-4 hover:underline">
+        <Link href="/login" className={cn(buttonVariants({ variant: "link" }), "px-0")}>
           로그인
         </Link>
       </p>
     </main>
-  );
-}
-
-function Field({
-  label, value, onChange, type = "text", autoComplete,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  autoComplete?: string;
-}) {
-  return (
-    <label className="block">
-      <span className="text-sm text-[--color-muted]">{label}</span>
-      <input
-        type={type}
-        value={value}
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded-lg border border-white/10 bg-[--color-surface] px-4 py-3 outline-none focus:border-[--color-accent]"
-        required
-      />
-    </label>
   );
 }

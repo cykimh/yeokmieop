@@ -29,20 +29,20 @@ export function BadgeGrid({
             className={
               "rounded-2xl border p-4 " +
               (owned
-                ? "border-[--color-accent]/40 bg-[--color-surface]"
-                : "border-white/5 bg-[--color-surface]/50 opacity-60")
+                ? "border-primary/40 bg-card"
+                : "border-border bg-card/50 opacity-60")
             }
           >
             <div className="flex items-center gap-2">
               {owned ? (
-                <Icon className="h-5 w-5 text-[--color-accent]" />
+                <Icon className="h-5 w-5 text-primary" />
               ) : (
-                <Lock className="h-5 w-5 text-[--color-muted]" />
+                <Lock className="h-5 w-5 text-muted-foreground" />
               )}
               <p className="text-sm font-semibold">{b.name}</p>
             </div>
             {b.description && (
-              <p className="mt-2 text-xs text-[--color-muted]">{b.description}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{b.description}</p>
             )}
           </li>
         );

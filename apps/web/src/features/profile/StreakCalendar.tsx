@@ -40,9 +40,9 @@ export function StreakCalendar({
 }
 
 function intensity(count: number): string {
-  if (count === 0) return "bg-[--color-surface-2]";
-  if (count < 5)   return "bg-[--color-accent]/30";
-  if (count < 10)  return "bg-[--color-accent]/60";
-  if (count < 20)  return "bg-[--color-accent]/85";
-  return "bg-[--color-accent]";
+  if (count === 0) return "bg-accent";
+  if (count < 5)   return "bg-primary/30";
+  if (count < 10)  return "bg-primary/60";
+  if (count < 20)  return "bg-primary/85";
+  return "bg-primary";
 }

@@ -1,23 +1,185 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-@theme {
-  --color-bg: oklch(0.18 0.02 270);
-  --color-surface: oklch(0.22 0.025 270);
-  --color-surface-2: oklch(0.27 0.03 270);
-  --color-text: oklch(0.96 0.01 270);
-  --color-muted: oklch(0.68 0.02 270);
-  --color-accent: oklch(0.78 0.16 65);
+/* Dark-only app: no @custom-variant dark needed; :root IS the dark theme. */
+
+/* ─────────────────────────────────────────────────────────────────
+   SHADCN SEMANTIC TOKENS  (single dark theme — brand dark+gold base)
+   All design decisions live here; no separate .dark block.
+──────────────────────────────────────────────────────────────────── */
+:root {
+  /* Core surfaces */
+  --background:          oklch(0.18 0.02 270);   /* RPG dark navy */
+  --foreground:          oklch(0.96 0.01 270);   /* near-white text */
+
+  /* Card / Popover — elevated surface */
+  --card:                oklch(0.22 0.025 270);
+  --card-foreground:     oklch(0.96 0.01 270);
+  --popover:             oklch(0.22 0.025 270);
+  --popover-foreground:  oklch(0.96 0.01 270);
+
+  /* Primary — brand gold (브랜드 골드 액센트) */
+  --primary:             oklch(0.78 0.16 65);
+  --primary-foreground:  oklch(0.18 0.02 270);   /* dark bg on gold */
+
+  /* Secondary / Muted / Accent — elevated sub-background (surface-2) */
+  --secondary:           oklch(0.27 0.03 270);
+  --secondary-foreground: oklch(0.96 0.01 270);
+  --muted:               oklch(0.27 0.03 270);
+  --muted-foreground:    oklch(0.68 0.02 270);
+  --accent:              oklch(0.27 0.03 270);   /* shadcn accent = hover/elevated bg, NOT brand gold */
+  --accent-foreground:   oklch(0.96 0.01 270);
+
+  /* Destructive — red, kept for error/wrong-answer feedback */
+  --destructive:         oklch(0.704 0.191 22.216);
+
+  /* Borders / Inputs / Focus ring */
+  --border:              oklch(1 0 0 / 8%);
+  --input:               oklch(1 0 0 / 8%);
+  --ring:                oklch(0.78 0.16 65);    /* focus ring = primary gold */
+
+  /* Radius */
+  --radius: 0.625rem;
+
+  /* Chart — dark-appropriate values (shadcn internal use) */
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+
+  /* Sidebar — dark-appropriate values (shadcn internal use) */
+  --sidebar:                     oklch(0.22 0.025 270);
+  --sidebar-foreground:          oklch(0.96 0.01 270);
+  --sidebar-primary:             oklch(0.78 0.16 65);
+  --sidebar-primary-foreground:  oklch(0.18 0.02 270);
+  --sidebar-accent:              oklch(0.27 0.03 270);
+  --sidebar-accent-foreground:   oklch(0.96 0.01 270);
+  --sidebar-border:              oklch(1 0 0 / 8%);
+  --sidebar-ring:                oklch(0.78 0.16 65);
+
+  /* ── Success token ──────────────────────────────────────────────
+     Non-standard shadcn token; added for correct-answer feedback.
+     shadcn's semantic set has no --success; we extend it here.
+  ─────────────────────────────────────────────────────────────── */
+  --success: oklch(0.75 0.17 145);
+
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   TAILWIND v4 @theme inline — CSS-first token → utility mapping
+   Tailwind reads these to generate bg-*, text-*, border-* utilities.
+──────────────────────────────────────────────────────────────────── */
+@theme inline {
+  /* Typography */
+  --font-heading: var(--font-sans);
+  --font-sans:    var(--font-sans);
+
+  /* Radius scale */
+  --radius-sm:  calc(var(--radius) * 0.6);
+  --radius-md:  calc(var(--radius) * 0.8);
+  --radius-lg:  var(--radius);
+  --radius-xl:  calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Shadcn semantic → Tailwind color utilities */
+  --color-background:        var(--background);
+  --color-foreground:        var(--foreground);
+  --color-card:              var(--card);
+  --color-card-foreground:   var(--card-foreground);
+  --color-popover:           var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary:           var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary:         var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted:             var(--muted);
+  --color-muted-foreground:  var(--muted-foreground);
+  --color-accent:            var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive:       var(--destructive);
+  --color-border:            var(--border);
+  --color-input:             var(--input);
+  --color-ring:              var(--ring);
+
+  /* Success — extended token for correct-answer feedback */
+  --color-success:           var(--success);
+
+  /* Chart & Sidebar utilities */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar:                    var(--sidebar);
+  --color-sidebar-foreground:         var(--sidebar-foreground);
+  --color-sidebar-primary:            var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent:             var(--sidebar-accent);
+  --color-sidebar-accent-foreground:  var(--sidebar-accent-foreground);
+  --color-sidebar-border:             var(--sidebar-border);
+  --color-sidebar-ring:               var(--sidebar-ring);
+
+  /* ── Functional data-viz colors ─────────────────────────────────
+     Stat attribute colors for STR / INT / VIT indicators.
+     Intentionally outside the shadcn semantic set — data viz only.
+     Enables: text-str, bg-int, border-vit, etc.
+  ─────────────────────────────────────────────────────────────── */
   --color-str: oklch(0.7 0.18 25);
   --color-int: oklch(0.7 0.16 240);
   --color-vit: oklch(0.75 0.17 145);
 }
 
+/* ─────────────────────────────────────────────────────────────────
+   BASE LAYER
+──────────────────────────────────────────────────────────────────── */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
 html, body {
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: var(--background);
+  color: var(--foreground);
   font-family: ui-sans-serif, system-ui, -apple-system, "Pretendard", sans-serif;
 }
 
 body {
   min-height: 100dvh;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   COMBO EFFECT ANIMATIONS  (3연속+)
+──────────────────────────────────────────────────────────────────── */
+@keyframes combo-pop {
+  0%   { transform: scale(0.4) rotate(-8deg); opacity: 0; }
+  35%  { transform: scale(1.25) rotate(3deg); opacity: 1; }
+  60%  { transform: scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: scale(1.05); opacity: 0; }
+}
+.combo-pop {
+  animation: combo-pop 0.9s ease-out forwards;
+}
+@keyframes combo-glow {
+  0%, 100% { filter: drop-shadow(0 0 6px var(--primary)); }
+  50%      { filter: drop-shadow(0 0 22px var(--primary)); }
+}
+.combo-glow {
+  animation: combo-pop 0.9s ease-out forwards, combo-glow 0.45s ease-in-out infinite;
+}
+.combo-glow-strong {
+  animation: combo-pop 0.9s ease-out forwards, combo-glow 0.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .combo-pop, .combo-glow, .combo-glow-strong { animation: none; opacity: 1; }
 }
