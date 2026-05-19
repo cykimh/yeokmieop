@@ -6,22 +6,15 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   api:
     name: Backend (Spring Boot)
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_DB: yeokmieop_test
-          POSTGRES_USER: yeokmieop
-          POSTGRES_PASSWORD: changeme
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U yeokmieop"
-          --health-interval=5s --health-timeout=3s --health-retries=5
+    # No postgres service — tests use Testcontainers (jdbc:tc:postgresql:17:///)
     defaults:
       run:
         working-directory: apps/api
@@ -33,12 +26,6 @@ jobs:
           distribution: 'temurin'
       - uses: gradle/actions/setup-gradle@v4
       - name: Build & test
-        env:
-          DB_URL: jdbc:postgresql://localhost:5432/yeokmieop_test
-          DB_USERNAME: yeokmieop
-          DB_PASSWORD: changeme
-          JWT_SECRET: ci-secret-must-be-at-least-32-characters
-          ANTHROPIC_API_KEY: dummy
         run: ./gradlew --no-daemon check
 
   web:
@@ -60,5 +47,93 @@ jobs:
       - run: pnpm -F web lint
       - run: pnpm -F web typecheck
       - run: pnpm -F web build
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    needs: [api, web]
+    services:
+      postgres:
+        image: postgres:17-alpine
         env:
-          NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
+          POSTGRES_DB: yeokmieop
+          POSTGRES_USER: yeokmieop
+          POSTGRES_PASSWORD: changeme
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U yeokmieop"
+          --health-interval=5s --health-timeout=3s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+
+      # ── API ──────────────────────────────────────────────────────────────
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build API jar (skip tests)
+        working-directory: apps/api
+        run: ./gradlew --no-daemon bootJar -x test
+
+      - name: Start API
+        working-directory: apps/api
+        env:
+          DB_URL: jdbc:postgresql://localhost:5433/yeokmieop
+          DB_USERNAME: yeokmieop
+          DB_PASSWORD: changeme
+          JWT_SECRET: ci-secret-must-be-at-least-32-chars
+          ANTHROPIC_API_KEY: dummy
+          SERVER_PORT: 8081
+          SPRING_PROFILES_ACTIVE: prod
+        run: |
+          java -jar build/libs/*.jar \
+            --server.port=8081 \
+            --spring.datasource.url=jdbc:postgresql://localhost:5433/yeokmieop \
+            --spring.datasource.username=yeokmieop \
+            --spring.datasource.password=changeme \
+            --app.jwt.secret=ci-secret-must-be-at-least-32-chars \
+            --app.anthropic.api-key=dummy &
+
+      - name: Wait for API health
+        run: |
+          curl --retry-connrefused --retry 40 --retry-delay 3 \
+            -s http://localhost:8081/actuator/health
+
+      # ── Frontend ─────────────────────────────────────────────────────────
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.18'
+          cache: 'pnpm'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Install Playwright browsers
+        run: pnpm -F web exec playwright install --with-deps chromium
+
+      - name: Build web (standalone)
+        run: pnpm -F web build
+
+      - name: Start web
+        run: pnpm -F web start &
+
+      - name: Wait for web
+        run: |
+          curl --retry-connrefused --retry 20 --retry-delay 3 \
+            -s http://localhost:3000
+
+      # ── E2E ──────────────────────────────────────────────────────────────
+      - name: Run Playwright E2E
+        run: pnpm -F web e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
