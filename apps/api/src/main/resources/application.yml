@@ -64,3 +64,16 @@ logging:
   level:
     io.yeokmieop: INFO
     org.springframework.security: INFO
+
+---
+# Production profile: enable ECS structured JSON logging.
+# Local and test profiles retain plain-text output.
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+logging:
+  structured:
+    format:
+      console: ecs
