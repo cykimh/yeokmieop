@@ -22,6 +22,8 @@ public final class AuthDtos {
 
     public record RefreshRequest(@NotBlank String refreshToken) {}
 
+    public record LogoutRequest(@NotBlank String refreshToken) {}
+
     public record TokenPair(String accessToken, String refreshToken) {}
 
     public record UserView(UUID id, String email, String nickname, int level, int exp) {}
