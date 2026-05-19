@@ -38,15 +38,15 @@
 | Test | Vitest + Playwright (E2E) |
 
 ### Database & Infra
-- **PostgreSQL 17** (개발: docker-compose, 운영: Railway/Supabase)
+- **PostgreSQL 17** (개발: docker-compose 호스트 포트 **5433**, 운영: Railway/Supabase)
 - **Docker** 멀티스테이지 빌드
 - **배포**: Frontend → Vercel, Backend → Railway (또는 AWS ECS Fargate)
 - **CI**: GitHub Actions (build/test/lint per workspace)
 
 ### AI Integration
-- **Anthropic Claude API** 단일 Provider로 시작 (오답 해설 생성, 신규 문제 생성, 학습 코칭 메시지)
+- **Anthropic Claude API** 단일 Provider로 시작 (오답 해설 생성, 학습 코칭 메시지)
 - 모델: `claude-haiku-4-5-20251001` 기본, `claude-sonnet-4-6`은 고난도 해설용
-- **Prompt Caching** 필수 적용 (문제 풀, 시스템 프롬프트 캐시)
+- **Prompt Caching** 필수 적용 (시스템 프롬프트 캐시)
 - Provider 추상화 인터페이스는 두지 않음 (YAGNI) — 멀티 프로바이더 필요 시점에 도입
 
 ---
@@ -56,17 +56,19 @@
 ```
 yeokmieop/
 ├── apps/
-│   ├── api/                    # Spring Boot 4.0.1 (Gradle Kotlin DSL)
+│   ├── api/                    # Spring Boot 4.0.1 (Gradle Kotlin DSL), 포트 8081
 │   │   ├── build.gradle.kts
 │   │   ├── settings.gradle.kts
 │   │   └── src/main/java/io/yeokmieop/api/
 │   │       ├── ApiApplication.java
-│   │       ├── auth/           # JWT, Security 설정
+│   │       ├── auth/           # JWT, Security 설정, logout, refresh 회전
 │   │       ├── user/           # User, UserStat
 │   │       ├── question/       # Question, Category
 │   │       ├── attempt/        # AttemptLog, 스탯 업데이트 로직
-│   │       ├── gamification/   # Level, Badge, Streak
-│   │       ├── ai/             # Claude API 클라이언트
+│   │       ├── gamification/   # Level, Badge, Streak, Rank enum
+│   │       ├── ranking/        # 월별 시즌 랭킹
+│   │       ├── guestbook/      # 전체 공유 방명록
+│   │       ├── ai/             # Claude API 클라이언트, rate limiter
 │   │       └── common/         # 공통 예외, 응답 래퍼
 │   └── web/                    # Next.js 15
 │       ├── package.json
@@ -74,10 +76,10 @@ yeokmieop/
 │       └── src/
 │           ├── app/            # App Router
 │           ├── components/     # UI 컴포넌트
-│           ├── features/       # 도메인별 (quiz/, dashboard/, profile/)
+│           ├── features/       # 도메인별 (quiz/, dashboard/, profile/, rank/)
 │           └── lib/            # API 클라이언트, 유틸
 ├── infra/
-│   ├── docker-compose.yml      # postgres, api, web 로컬 통합
+│   ├── docker-compose.yml      # postgres:17, 호스트 포트 5433
 │   └── Dockerfile.{api,web}
 ├── docs/
 │   ├── PRD.md                  # PM Agent 산출물
@@ -114,7 +116,9 @@ yeokmieop/
 
 ---
 
-## 4. 도메인 모델 초안 (ERD)
+## 4. 도메인 모델 (ERD 요약)
+
+상세 다이어그램은 `docs/ERD.md` 참조. 핵심 테이블:
 
 ```mermaid
 erDiagram
@@ -125,6 +129,8 @@ erDiagram
     BADGE ||--o{ USER_BADGE : awarded
     CATEGORY ||--o{ QUESTION : contains
     QUESTION ||--o{ ATTEMPT_LOG : answered
+    USER ||--o{ GUESTBOOK_ENTRY : writes
+    USER ||--o{ REFRESH_TOKEN : owns
 
     USER {
         uuid id PK
@@ -135,17 +141,17 @@ erDiagram
         timestamp created_at
     }
     USER_STAT {
-        uuid user_id PK,FK
-        int str "역사력"
-        int int_ "집중력"
-        int vit "지속력"
+        uuid user_id PK_FK
+        int str
+        int intelligence
+        int vit
         timestamp updated_at
     }
     CATEGORY {
         bigserial id PK
         string code UK "KR_<ERA> 등"
         string name
-        string era "ANCIENT|MEDIEVAL|EARLY_MODERN|MODERN|CONTEMPORARY"
+        string era "PREHISTORIC_GOJOSEON|THREE_KINGDOMS|NORTH_SOUTH|GORYEO|JOSEON_EARLY|JOSEON_LATE|ENLIGHTENMENT|JAPANESE_OCCUPATION|CONTEMPORARY"
         string country "ISO2 (KR 등)"
     }
     QUESTION {
@@ -158,31 +164,12 @@ erDiagram
         smallint difficulty
         timestamp created_at
     }
-    ATTEMPT_LOG {
-        bigserial id PK
+    REFRESH_TOKEN {
+        uuid jti PK
         uuid user_id FK
-        bigint question_id FK
-        bool is_correct
-        int time_spent_ms
-        timestamp attempted_at
-    }
-    STREAK {
-        uuid user_id PK,FK
-        int current_streak
-        int longest_streak
-        date last_active_date
-    }
-    BADGE {
-        bigserial id PK
-        string code UK
-        string name
-        string icon
-        jsonb criteria
-    }
-    USER_BADGE {
-        uuid user_id FK
-        bigint badge_id FK
-        timestamp earned_at
+        timestamp expires_at
+        timestamp revoked_at
+        timestamp created_at
     }
 ```
 
@@ -195,7 +182,7 @@ erDiagram
 | 스탯 | 계산식 (의사코드) |
 | --- | --- |
 | **STR (사료 해독력)** | `Σ(정답수 × 난이도) / Σ(시도수 × 난이도)` × 100. 카테고리별 가중 평균 |
-| **INT (통찰력)** | 동일 난이도 코호트의 평균 풀이 시간 대비 본인 시간의 percentile 역순 (빠를수록 ↑). 30문항 이상 풀이 시 활성화 |
+| **INT (통찰력)** | 동일 난이도 코호트의 평균 풀이 시간 대비 본인 시간의 percentile 역순 (빠를수록 ↑). 30문항 이상 풀이 시 활성화, 미만 시 50 고정 |
 | **VIT (정진력)** | `min(current_streak × 2 + daily_solved_count, 100)`. 미접속 1일 -10, 2일+ 0으로 리셋 |
 
 - **레벨업**: `exp >= 100 × level^1.5`일 때 레벨업, exp 이월
@@ -205,90 +192,96 @@ erDiagram
 
 ---
 
-## 6. 단계별 실행 계획 (8주 로드맵)
+## 6. 단계별 실행 계획 (8주 로드맵 + 견고화)
 
-### Phase 0 — 부트스트랩 (Week 1)
-- [ ] Monorepo 초기화 (`pnpm init -w`)
-- [ ] `apps/api`: Spring Initializr (Boot 4.0.1, Java 25, Gradle Kotlin DSL) + 기본 패키지 구조
-- [ ] `apps/web`: `create-next-app@latest` (App Router, TS, Tailwind v4) + Shadcn/UI init
-- [ ] `infra/docker-compose.yml`: postgres:17
-- [ ] Flyway 베이스라인 마이그레이션 `V1__init.sql`
-- [ ] GitHub Actions: BE(`./gradlew check`), FE(`pnpm -F web build`)
-- [ ] `.claude/agents/` 4종 정의
+### Phase 0 — 부트스트랩 (Week 1) **[완료]**
+- [x] Monorepo 초기화 (`pnpm init -w`)
+- [x] `apps/api`: Spring Initializr (Boot 4.0.1, Java 25, Gradle Kotlin DSL) + 기본 패키지 구조
+- [x] `apps/web`: `create-next-app@latest` (App Router, TS, Tailwind v4) + Shadcn/UI init
+- [x] `infra/docker-compose.yml`: postgres:17 (호스트 포트 5433)
+- [x] Flyway 베이스라인 마이그레이션 `V1__init.sql`
+- [x] `.claude/agents/` 4종 정의
 
-### Phase 1 — 데이터 파이프라인 (Week 2)
-- [ ] `data/question-pipeline/`: 한국사 기출 PDF → JSON 파싱 스크립트 (Python + Claude API LLM 파싱)
-- [ ] 초기 200문항 시드 데이터 확보
-- [ ] `V2__seed_categories.sql`, `V3__seed_questions.sql`
+### Phase 1 — 데이터 파이프라인 (Week 2) **[완료]**
+- [x] 초기 100문항 시드 (`V2__seed_questions.sql`, `V3__seed_questions_part2.sql`)
+- [x] V4: KR × 5 era 카테고리 매트릭스
+- [x] V5: categories country 타입 픽스
+- [x] V6: KR × **9시대** 카테고리로 재태깅
+- [x] V8: 45문항 추가 (시대별 5문항 균형 보강) → 총 145문항
 
-### Phase 2 — 백엔드 코어 (Week 3–4)
-- [ ] Auth: `/api/auth/signup`, `/login`, `/refresh` + JWT 필터
-- [ ] Question: `GET /api/questions?categoryId=&difficulty=`
-- [ ] Attempt: `POST /api/attempts` (세션 단위 배치)
-- [ ] Stat: `GET /api/users/me/stats` (레이더 차트 데이터)
-- [ ] Gamification: 레벨업/뱃지 부여 이벤트 (도메인 이벤트 + `@EventListener`)
-- [ ] springdoc-openapi `/swagger-ui.html` 노출
+### Phase 2 — 백엔드 코어 (Week 3–4) **[완료]**
+- [x] Auth: `/api/auth/signup`, `/login`, `/refresh`, `/logout` + JWT 필터
+- [x] Question: `GET /api/categories`, `GET /api/questions?categoryId=&difficulty=`
+- [x] Attempt: `POST /api/quiz/sessions`, `POST /{id}/complete`, `GET /{id}/attempts`
+- [x] User: `GET /api/users/me`, `/me/stats`, `/me/streak`, `/me/badges`, `/me/activity`
+- [x] Gamification: 레벨업/뱃지 부여, Rank enum 7단계
+- [x] Ranking: `GET /api/ranking` (월별 시즌)
+- [x] Guestbook: `GET|POST /api/guestbook`
+- [x] springdoc-openapi `/swagger-ui.html` 노출 (포트 **8081**)
 
-### Phase 3 — 프론트엔드 코어 (Week 5–6)
-- [ ] 로그인/회원가입 + 토큰 저장 (httpOnly 쿠키)
-- [ ] Dashboard: 캐릭터 카드 + 스탯 레이더 + 최근 7일 학습 그래프
-- [ ] Quiz: 카테고리 선택 → 10문항 세션 → 결과 리포트 → 레벨업 모달
-- [ ] Profile: 뱃지 그리드, Streak 캘린더(GitHub contribution 스타일)
+### Phase 3 — 프론트엔드 코어 (Week 5–6) **[완료]**
+- [x] 로그인/회원가입 + 토큰 저장 (localStorage)
+- [x] Dashboard: 캐릭터 카드(관직) + 스탯 레이더 + 최근 7일 학습 그래프
+- [x] Quiz: 시대 탭(9종) + 국가 칩 선택 → 10문항 세션 → 결과 리포트 → 레벨업 모달
+- [x] Profile: 뱃지 그리드, Streak 캘린더
 
-### Phase 4 — AI 통합 (Week 7)
-- [ ] `ai/ClaudeClient.java`: RestClient 기반 Claude Messages API 호출 (`anthropic-beta: prompt-caching` 헤더)
-- [ ] 오답 해설 자동 생성 (Question.explanation이 빈 경우 fallback)
-- [ ] 학습 코칭 메시지 (대시보드 상단 1줄 코멘트)
+### Phase 4 — AI 통합 (Week 7) **[완료]**
+- [x] `ai/ClaudeClient.java`: RestClient 기반 Claude Messages API (`anthropic-beta: prompt-caching` 헤더)
+- [x] 오답/정답 해설 자동 생성 (`POST /api/ai/explain`), rate limit 분/일 이중
+- [x] 학습 코칭 메시지 `GET /api/dashboard/coaching` (관직 컨텍스트 포함)
 
-### Phase 5 — 배포 (Week 8)
+### v1 견고화 (Phase 1~4 완료 후) **[완료]**
+- [x] GlobalExceptionHandler: `VALIDATION_ERROR` 400, `MALFORMED_REQUEST` 400 등 전 케이스 처리 (Phase 1)
+- [x] 인증 수명주기: `V9__refresh_tokens.sql`, refresh 회전/폐기, `POST /api/auth/logout` (Phase 2)
+- [x] FE 인증 UX: 401 자동 refresh 재시도, 보호 라우트 가드, 진짜 logout (Phase 3)
+- [x] 커버리지 공백: UserController 통합 테스트, HealthController 테스트 (Phase 4)
+- [x] SSOT 정합: docs ↔ 코드/마이그레이션 불일치 해소 (Phase 5 — 본 문서 갱신)
+
+### Phase 5 — 배포 (다음 단계)
 - [ ] Dockerfile 멀티스테이지 (api: jlink 슬림 JRE / web: standalone build)
 - [ ] Vercel(web) + Railway(api + postgres) 배포
+- [ ] GitHub Actions CI (gradle test + web build + e2e)
 - [ ] Sentry 또는 Logback + Better Stack 로그 수집
 
 ---
 
-## 7. 에이전트 운영 가이드라인 (CLAUDE.md에 반영할 핵심)
+## 7. v2 백로그 (본 계획 범위 밖)
+
+- `StatCalculator` INT percentile (누적 30문항+ 코호트 구현 — 현재 30문항 미만 시 50 고정은 v0 의도)
+- refresh_tokens 만료 정리 스케줄러
+- 길드/스터디 그룹
+- PvP(실시간 퀴즈 대결)
+- 한국 외 국가(중국·일본·유럽 등) 콘텐츠 확장
+
+---
+
+## 8. 에이전트 운영 가이드라인 (CLAUDE.md에 반영할 핵심)
 
 1. **기획 vs 실행 분리 원칙**: Opus가 작성한 `docs/PRD.md`, `docs/ERD.md`가 변경되지 않는 한 Sonnet은 스펙 임의 변경 금지. 스펙 변경이 필요하면 Sonnet은 질문으로 에스컬레이션.
 2. **작업 단위**: Coding Agent는 1 PR = 1 도메인 슬라이스 (entity + repo + service + controller + 테스트). 페이즈 횡단 변경 금지.
 3. **테스트 의무**: 스탯 계산, 레벨업, 경험치 로직은 **반드시** 단위 테스트 동반. Testcontainers로 PG 통합 테스트.
 4. **AI 호출 비용 통제**: 모든 Claude API 호출은 Prompt Caching 적용 + 응답 로깅. 운영 환경 rate limit 별도 설정.
-5. **보안**: JWT secret/Claude API key는 절대 커밋 금지. `.env.example`만 버전 관리. `/security-review` 슬래시 명령으로 PR 단위 검사.
-
----
-
-## 8. Critical Files (이번 Plan 이후 생성/수정 대상)
-
-본 Plan은 코드를 만들지 않음. 다음 세션에서 Sonnet 에이전트가 생성할 파일 목록:
-
-- `CLAUDE.md` — 에이전트 가이드라인
-- `README.md`
-- `package.json` (pnpm workspace 루트)
-- `apps/api/build.gradle.kts`
-- `apps/api/settings.gradle.kts`
-- `apps/api/src/main/resources/application.yml`
-- `apps/api/src/main/resources/db/migration/V1__init.sql`
-- `apps/web/package.json`
-- `infra/docker-compose.yml`
-- `docs/PRD.md`
-- `docs/ERD.md`
-- `.claude/agents/{pm,architect,coding,qa}.md`
+5. **보안**: JWT secret/Claude API key는 절대 커밋 금지. `.env.example`만 버전 관리.
 
 ---
 
 ## 9. Verification
 
-본 Plan은 문서 산출물이므로 코드 실행 검증은 불필요. 대신 다음 체크리스트로 검토:
+로컬 기동 확인:
 
-- [x] Java 25 + Spring Boot 4.0.1 + Gradle 8.10 Kotlin DSL 조합이 공식적으로 호환되는가? → Spring Boot 4.0 GA 시점 Java 25 toolchain 지원
-- [x] Claude API 호출은 RestClient 직접 사용으로 단순화 — SDK 호환성 리스크 제거
-- [x] PostgreSQL 17 + Hibernate 7 jsonb 매핑 동작? → Hibernate 7 jsonb 네이티브 지원
-- [x] Monorepo에서 Gradle과 pnpm이 독립적으로 동작? → `apps/api`는 Gradle, 그 외는 pnpm
-- [x] 사용자가 제시한 스탯 모델(STR/INT/VIT)과 능력치 알고리즘 정의 일치
+```bash
+pnpm infra:up                           # PostgreSQL 17 → localhost:5433
+cd apps/api && ./gradlew bootRun        # BE  → http://localhost:8081
+pnpm dev:web                            # FE  → http://localhost:3000
+```
+
+Swagger UI: `http://localhost:8081/swagger-ui.html`
+
+BE 테스트: `cd apps/api && ./gradlew test` (Testcontainers/OrbStack)
 
 ---
 
-## 10. 열린 질문 (다음 세션에서 결정)
+## 10. 열린 질문
 
 1. 한국 외 시대·국가 콘텐츠 우선순위 (중국·일본·유럽·미국…)
 2. 닉네임 중복/욕설 필터 정책

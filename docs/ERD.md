@@ -1,6 +1,7 @@
-# ERD — 역미업(yeokmieop) v1
+# ERD — 역미없(yeokmieop) v1
 
 > 작성 주체: Architect Agent (Opus). PostgreSQL 17 기준. Flyway 마이그레이션의 단일 소스로 활용.
+> 본 문서가 마이그레이션 SQL과 불일치하면 **SQL이 우선**, 본 문서를 즉시 갱신.
 
 ## 1. 다이어그램
 
@@ -15,6 +16,8 @@ erDiagram
     QUESTIONS ||--o{ ATTEMPT_LOGS : answered
     QUIZ_SESSIONS ||--o{ ATTEMPT_LOGS : groups
     USERS ||--o{ QUIZ_SESSIONS : starts
+    USERS ||--o{ GUESTBOOK_ENTRIES : writes
+    USERS ||--o{ REFRESH_TOKENS : owns
 
     USERS {
         uuid id PK
@@ -91,6 +94,19 @@ erDiagram
         bigint badge_id PK_FK
         timestamp earned_at
     }
+    GUESTBOOK_ENTRIES {
+        bigserial id PK
+        uuid user_id FK
+        varchar body
+        timestamp created_at
+    }
+    REFRESH_TOKENS {
+        uuid jti PK
+        uuid user_id FK
+        timestamp expires_at
+        timestamp revoked_at
+        timestamp created_at
+    }
 ```
 
 ## 2. 테이블 명세 (요약)
@@ -99,12 +115,14 @@ erDiagram
 | --- | --- |
 | `users` | 사용자 계정, 레벨/경험치. `password_hash`는 bcrypt cost=10 |
 | `user_stats` | 1:1 분리 (PvP/길드 v2 대비). 컬럼명 `intelligence`는 SQL 예약어 `INT` 회피 |
-| `categories` | (era × country) 2D 매트릭스. v1엔 `KR_ANCIENT` / `KR_MEDIEVAL` / `KR_EARLY_MODERN` / `KR_MODERN` / `KR_CONTEMPORARY` 5종. `UNIQUE(era, country)` 복합 제약 |
+| `categories` | (era × country) 2D 매트릭스. v1: `KR` × 9시대(`KR_PREHISTORIC_GOJOSEON` ~ `KR_CONTEMPORARY`). `UNIQUE(era, country)` 복합 제약 |
 | `questions` | `options`는 `["선택지1","선택지2","선택지3","선택지4"]` 형태 jsonb. `answer_idx`는 0-base |
 | `quiz_sessions` | 10문항 세션 묶음. 결과 리포트의 단위 |
 | `attempt_logs` | 개별 풀이 기록. 세션 종료 시 배치 insert |
-| `streaks` | 일자 단위 학습 연속성. 매일 자정 배치로 미접속자 정리 |
+| `streaks` | 일자 단위 학습 연속성 |
 | `badges` / `user_badges` | 뱃지 마스터/획득 매핑. `criteria`는 jsonb (룰 엔진 입력) |
+| `guestbook_entries` | 전체 공유 방명록 피드. `body` 최대 500자. V7 추가 |
+| `refresh_tokens` | refresh 토큰 서버측 폐기/회전 지원. `jti` UUID PK, `revoked_at` NULL이면 유효. V9 추가 |
 
 ## 3. 인덱스 전략
 
@@ -113,12 +131,15 @@ erDiagram
 - `questions (category_id, difficulty)` — 출제 시 필터
 - `quiz_sessions (user_id, completed_at desc)` — 대시보드 7일 그래프
 - `user_badges (user_id)` — 프로필 뱃지 그리드
+- `guestbook_entries (created_at desc)` — 방명록 최신순 피드
+- `refresh_tokens (user_id)`, `refresh_tokens (expires_at)` — 만료/폐기 조회
 
-## 4. v1 시드 데이터 (V2/V3/V4 마이그레이션)
+## 4. v1 시드 데이터 (V2/V3/V6/V8 마이그레이션)
 
-- `categories`: V1에서 임시 `KH_INTRO`/`KH_ADV`로 시작, V4에서 KR×시대 5종(`KR_ANCIENT`/`KR_MEDIEVAL`/`KR_EARLY_MODERN`/`KR_MODERN`/`KR_CONTEMPORARY`)으로 재맵핑
-- `questions`: V2/V3로 한국사 100문항 시드, V4에서 시대별로 재태깅 (고대 16, 중세 24, 근세 33, 근대 22, 현대 5)
-- `badges`: PRD §5.4의 5종
+- `categories`: V1 임시 `KH_INTRO`/`KH_ADV` → V4에서 5 era → **V6에서 KR × 9시대**로 최종 재태깅
+  - 9개 코드: `KR_PREHISTORIC_GOJOSEON`, `KR_THREE_KINGDOMS`, `KR_NORTH_SOUTH`, `KR_GORYEO`, `KR_JOSEON_EARLY`, `KR_JOSEON_LATE`, `KR_ENLIGHTENMENT`, `KR_JAPANESE_OCCUPATION`, `KR_CONTEMPORARY`
+- `questions`: V2/V3에서 한국사 100문항 시드 → V6에서 9시대 재태깅, **V8에서 45문항 추가 (시대별 5문항 균형 보강)** → 총 145문항
+- `badges`: V1 시드 5종 (`FIRST_QUIZ`, `STREAK_7`, `PERFECT_10`, `STR_70`, `NIGHT_OWL`)
 
 ## 5. 관직 등급 (Rank) — DB 비저장, enum 파생
 
@@ -136,4 +157,4 @@ erDiagram
 
 ## 6. DDL는 어디에?
 
-실제 DDL은 `apps/api/src/main/resources/db/migration/V1__init.sql` 참조. 본 문서와 DDL이 불일치하면 **DDL이 우선**, 본 문서는 즉시 PR로 갱신.
+실제 DDL은 `apps/api/src/main/resources/db/migration/V1__init.sql` ~ `V9__refresh_tokens.sql` 참조. 본 문서와 DDL이 불일치하면 **DDL이 우선**, 본 문서는 즉시 PR로 갱신.
