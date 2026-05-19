@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { RankingBoard } from "@/features/ranking/RankingBoard";
+import { RequireAuth } from "@/features/auth/RequireAuth";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,9 @@ export default function RankingPage() {
       <p className="text-sm text-muted-foreground">
         해당 월에 한 문제 이상 푼 참여자를 누적 관직(Lv·EXP) 순으로 보여줍니다.
       </p>
-      <RankingBoard />
+      <RequireAuth>
+        <RankingBoard />
+      </RequireAuth>
     </main>
   );
 }

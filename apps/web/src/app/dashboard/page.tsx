@@ -10,6 +10,7 @@ import { GuestbookFeed } from "@/features/guestbook/GuestbookFeed";
 import { rankProgress } from "@/features/rank/rank";
 import { logout } from "@/lib/auth";
 import { useRouter } from "next/navigation";
+import { RequireAuth } from "@/features/auth/RequireAuth";
 import { Card } from "@/components/ui/card";
 import { Badge as BadgeChip } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -37,8 +38,8 @@ export default function DashboardPage() {
     return () => { active = false; };
   }, []);
 
-  function onLogout() {
-    logout();
+  async function onLogout() {
+    await logout();
     router.push("/login");
   }
 
@@ -57,6 +58,7 @@ export default function DashboardPage() {
   const { me, stats, streak, badges } = data;
 
   return (
+    <RequireAuth>
     <main className="mx-auto max-w-3xl space-y-6 px-6 py-10">
       <header className="flex items-center justify-between">
         <div>
@@ -154,6 +156,7 @@ export default function DashboardPage() {
         &ldquo;역사를 잊은 민족에게 미래는 없다.&rdquo; — 단재 신채호
       </p>
     </main>
+    </RequireAuth>
   );
 }
 

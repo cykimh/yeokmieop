@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, X } from "lucide-react";
 import { completeSession } from "@/features/quiz/client";
 import { useQuizStore } from "@/features/quiz/store";
+import { RequireAuth } from "@/features/auth/RequireAuth";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -66,6 +67,7 @@ export default function QuizPlayPage() {
   const showCombo = answered && combo >= 3;
 
   return (
+    <RequireAuth>
     <main className="relative mx-auto max-w-2xl px-6 py-10">
       <div className="mb-4">
         <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost" }), "inline-flex items-center gap-1 text-sm")}>
@@ -131,5 +133,6 @@ export default function QuizPlayPage() {
         </div>
       )}
     </main>
+    </RequireAuth>
   );
 }

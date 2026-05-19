@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CompleteResponseSchema, type CompleteResponse } from "@/features/quiz/client";
 import { AttemptReview } from "@/features/quiz/AttemptReview";
 import { useQuizStore } from "@/features/quiz/store";
+import { RequireAuth } from "@/features/auth/RequireAuth";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -31,12 +32,17 @@ export default function QuizResultPage() {
   }, [reset]);
 
   if (!result) {
-    return <main className="mx-auto max-w-md p-8 text-muted-foreground">결과를 불러올 수 없습니다.</main>;
+    return (
+      <RequireAuth>
+        <main className="mx-auto max-w-md p-8 text-muted-foreground">결과를 불러올 수 없습니다.</main>
+      </RequireAuth>
+    );
   }
 
   const { session, statsDiff, newBadges } = result;
 
   return (
+    <RequireAuth>
     <main className="mx-auto max-w-md px-6 py-10">
       <h1 className="text-3xl font-bold">
         {session.correctCount} / 10 정답
@@ -87,6 +93,7 @@ export default function QuizResultPage() {
         </Link>
       </div>
     </main>
+    </RequireAuth>
   );
 }
 

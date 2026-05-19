@@ -14,6 +14,7 @@ import {
   type Era,
 } from "@/features/quiz/client";
 import { useQuizStore } from "@/features/quiz/store";
+import { RequireAuth } from "@/features/auth/RequireAuth";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { badgeVariants } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -85,6 +86,7 @@ export default function QuizSelectPage() {
   }
 
   return (
+    <RequireAuth>
     <main className="mx-auto max-w-2xl px-6 py-10">
       <div className="mb-4">
         <Link
@@ -156,5 +158,6 @@ export default function QuizSelectPage() {
         ※ 한국 외 국가 콘텐츠는 준비 중입니다.
       </p>
     </main>
+    </RequireAuth>
   );
 }

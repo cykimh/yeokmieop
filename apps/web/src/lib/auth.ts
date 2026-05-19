@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { api } from "./api";
-import { saveTokens, clearTokens } from "./token";
+import { saveTokens, clearTokens, loadTokens } from "./token";
 
 export const UserSchema = z.object({
   id: z.string(),
@@ -20,6 +20,10 @@ const AuthResponseSchema = z.object({
   user: UserSchema,
   tokens: TokenPairSchema,
 });
+
+const BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ??
+  (typeof window === "undefined" ? "http://localhost:8081" : "");
 
 export async function signup(input: { email: string; password: string; nickname: string }) {
   const res = await api("/api/auth/signup", {
@@ -41,6 +45,21 @@ export async function login(input: { email: string; password: string }) {
   return res.user;
 }
 
-export function logout() {
+export async function logout(): Promise<void> {
+  const tokens = loadTokens();
+  if (tokens) {
+    try {
+      await fetch(`${BASE_URL}/api/auth/logout`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: `Bearer ${tokens.accessToken}`,
+        },
+        body: JSON.stringify({ refreshToken: tokens.refreshToken }),
+      });
+    } catch {
+      // Ignore server errors — logout is idempotent; clear local state regardless.
+    }
+  }
   clearTokens();
 }

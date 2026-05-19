@@ -8,6 +8,7 @@ import {
   type Me, type Streak, type Badge, type ActivityDay,
 } from "@/features/dashboard/client";
 import { fetchAllBadges, type BadgeCatalog } from "@/features/profile/client";
+import { RequireAuth } from "@/features/auth/RequireAuth";
 import { StreakCalendar } from "@/features/profile/StreakCalendar";
 import { BadgeGrid } from "@/features/profile/BadgeGrid";
 import { Card } from "@/components/ui/card";
@@ -47,6 +48,7 @@ export default function ProfilePage() {
   const ownedCodes = new Set(data.owned.map((b) => b.code));
 
   return (
+    <RequireAuth>
     <main className="mx-auto max-w-3xl space-y-6 px-6 py-10">
       <header className="flex items-center justify-between">
         <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost" }), "inline-flex items-center gap-1 text-sm")}>
@@ -91,5 +93,6 @@ export default function ProfilePage() {
         </div>
       </Card>
     </main>
+    </RequireAuth>
   );
 }
