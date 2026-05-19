@@ -132,18 +132,14 @@ class UserControllerIntegrationTest {
     }
 
     // ── 6. Unauthenticated access guard ─────────────────────────────────────
-    //
-    // BUG NOTE: SecurityConfig has no custom authenticationEntryPoint configured.
-    // Spring Security 7 (Boot 4) defaults to Http403ForbiddenEntryPoint, so
-    // unauthenticated requests return 403, not the 401 the spec requires.
-    // Fix needed: add .exceptionHandling(e -> e.authenticationEntryPoint(
-    //     (req, res, ex) -> res.sendError(401))) to SecurityConfig.filterChain().
-    // This test currently asserts the ACTUAL behaviour (403) to serve as a
-    // regression guard. It must be updated to 401 after the SecurityConfig fix.
+    // 보호 엔드포인트는 미인증 시 401 + ApiResponse 형태 본문(API.md 계약).
+    // SecurityConfig.authenticationEntryPoint가 기본 403을 401로 대체.
     @Test
-    void me_without_token_returns_4xx_forbidden_or_unauthorized() throws Exception {
+    void me_without_token_returns_401_with_error_body() throws Exception {
         mvc.perform(get("/api/users/me"))
-                .andExpect(status().isForbidden()); // actual: 403 — spec wants 401 (see note above)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.data").doesNotExist());
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
